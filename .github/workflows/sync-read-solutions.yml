@@ -1,0 +1,48 @@
+name: Sync read_solutions
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'read_solutions/**'
+      - '.github/**'
+      - 'README.md'
+  schedule:
+    # Runs every night at 00:00 SGT (16:00 UTC)
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-read-solutions
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Build flat read_solutions folder
+        run: python3 scripts/sync_read_solutions.py
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add read_solutions/
+          if git diff --staged --quiet; then
+            echo "No changes to read_solutions/"
+            exit 0
+          fi
+          git commit -m "Sync: update read_solutions"
+          git pull --rebase origin main
+          git push origin main
